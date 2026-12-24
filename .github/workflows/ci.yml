@@ -35,7 +35,8 @@ jobs:
             echo "expected the gate to fail on a 10 point drop" && exit 1
           fi
           # A broken eval run is inconclusive (exit 2), never a regression fail.
-          evalgate compare /tmp/base.json /tmp/cur.json --eval-command "false" > /tmp/inc.md; code=$?
+          code=0
+          evalgate compare /tmp/base.json /tmp/cur.json --eval-command "false" > /tmp/inc.md || code=$?
           if [ "$code" -ne 2 ]; then
             echo "expected exit 2 (inconclusive) for a failed eval command, got $code" && exit 1
           fi

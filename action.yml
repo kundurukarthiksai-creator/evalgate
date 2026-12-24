@@ -1,0 +1,78 @@
+name: EvalGate
+description: >-
+  Gate a pull request on agent-eval regressions: compare the PR's eval
+  results against a baseline, post a before/after table, and fail the check
+  when a metric drops past its threshold.
+author: Karthik Kunduru
+
+inputs:
+  baseline-file:
+    description: Path to the baseline results JSON (metric name -> score).
+    required: true
+  current-file:
+    description: Path to the current (this PR's) results JSON.
+    required: true
+  threshold:
+    description: Default allowed drop, in points, before the gate fails.
+    required: false
+    default: "2"
+  thresholds:
+    description: >-
+      Per-metric threshold overrides: a JSON object such as
+      {"accuracy": 5} or name=value pairs such as accuracy=5,latency=1.
+    required: false
+    default: ""
+  comment-file:
+    description: Where to write the markdown report for posting as a PR comment.
+    required: false
+    default: evalgate-comment.md
+
+outputs:
+  result:
+    description: '"pass" or "fail"'
+    value: ${{ steps.gate.outputs.result }}
+  comment-file:
+    description: Path to the generated markdown report.
+    value: ${{ steps.gate.outputs.comment_file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install EvalGate
+      shell: bash
+      run: pip install "${{ github.action_path }}"
+
+    - name: Compare results
+      id: gate
+      shell: bash
+      run: |
+        set +e
+        evalgate compare \
+          "${{ inputs.baseline-file }}" \
+          "${{ inputs.current-file }}" \
+          --threshold "${{ inputs.threshold }}" \
+          --thresholds "${{ inputs.thresholds }}" \
+          --out "${{ inputs.comment-file }}"
+        code=$?
+        echo "comment_file=${{ inputs.comment-file }}" >> "$GITHUB_OUTPUT"
+        if [ "$code" -eq 0 ]; then
+          echo "result=pass" >> "$GITHUB_OUTPUT"
+        else
+          echo "result=fail" >> "$GITHUB_OUTPUT"
+          echo "EvalGate: regression past threshold (see the report above)."
+          exit 1
+        fi
+
+    # NOTE (starter stage): posting the report as a PR comment is the next
+    # stage. For now the report is printed in the step log, written to the
+    # comment file above, and available as the comment-file output for a
+    # follow-up step in the caller's workflow.
+
+branding:
+  icon: check-circle
+  color: green

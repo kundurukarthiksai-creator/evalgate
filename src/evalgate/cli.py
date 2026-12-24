@@ -3,6 +3,8 @@
 Usage:
     evalgate compare BASELINE.json CURRENT.json [--threshold 2.0]
                      [--thresholds '{"metric": 5}'] [--out comment.md]
+                     [--cost-threshold 0.05] [--latency-threshold 100]
+                     [--gate-cost-latency]
                      [--eval-command "python run_evals.py"]
                      [--eval-timeout 1800]
     evalgate post-comment --report comment.md [--repo owner/name]
@@ -23,7 +25,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from .compare import DEFAULT_THRESHOLD, parse_thresholds, render_markdown
+from .compare import (
+    DEFAULT_COST_THRESHOLD_USD,
+    DEFAULT_LATENCY_THRESHOLD_MS,
+    DEFAULT_THRESHOLD,
+    parse_thresholds,
+    render_markdown,
+)
 from .github_comment import CommentError, post_comment
 from .runner import (
     DEFAULT_EVAL_TIMEOUT,
@@ -50,6 +58,42 @@ def main(argv: list[str] | None = None) -> int:
         "--thresholds",
         default="",
         help='per-metric overrides: JSON object or name=value pairs, e.g. "accuracy=5"',
+    )
+    cmp_parser.add_argument(
+        "--cost-threshold",
+        type=float,
+        default=DEFAULT_COST_THRESHOLD_USD,
+        help=(
+            "allowed cost increase in USD, per metric and for the totals, "
+            f"before a warning is reported (default {DEFAULT_COST_THRESHOLD_USD})"
+        ),
+    )
+    cmp_parser.add_argument(
+        "--latency-threshold",
+        type=float,
+        default=DEFAULT_LATENCY_THRESHOLD_MS,
+        help=(
+            "allowed latency increase in ms, per metric and for the totals, "
+            f"before a warning is reported (default {DEFAULT_LATENCY_THRESHOLD_MS})"
+        ),
+    )
+    cmp_parser.add_argument(
+        "--cost-thresholds",
+        default="",
+        help='per-metric cost overrides (USD): JSON object or name=value pairs',
+    )
+    cmp_parser.add_argument(
+        "--latency-thresholds",
+        default="",
+        help='per-metric latency overrides (ms): JSON object or name=value pairs',
+    )
+    cmp_parser.add_argument(
+        "--gate-cost-latency",
+        action="store_true",
+        help=(
+            "make cost/latency regressions past their thresholds fail the "
+            "gate (default: they are warnings only)"
+        ),
     )
     cmp_parser.add_argument(
         "--out",
@@ -87,6 +131,11 @@ def main(argv: list[str] | None = None) -> int:
             eval_timeout=args.eval_timeout,
             default_threshold=args.threshold,
             thresholds=thresholds,
+            cost_threshold=args.cost_threshold,
+            latency_threshold=args.latency_threshold,
+            cost_thresholds=parse_thresholds(args.cost_thresholds),
+            latency_thresholds=parse_thresholds(args.latency_thresholds),
+            gate_cost_latency=args.gate_cost_latency,
         )
         if outcome.status == STATUS_INCONCLUSIVE:
             report = render_inconclusive_markdown(outcome.reason)

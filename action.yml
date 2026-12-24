@@ -1,8 +1,10 @@
 name: EvalGate
 description: >-
   Gate a pull request on agent-eval regressions: compare the PR's eval
-  results against a baseline, post a before/after table, and fail the check
-  when a metric drops past its threshold.
+  results against a baseline, post a before/after table as a PR comment,
+  and fail the check when a metric drops past its threshold. A run whose
+  evals cannot be trusted (timeout, crash, missing results) is reported
+  INCONCLUSIVE and does not fail the check as a regression.
 author: Karthik Kunduru
 
 inputs:
@@ -10,8 +12,21 @@ inputs:
     description: Path to the baseline results JSON (metric name -> score).
     required: true
   current-file:
-    description: Path to the current (this PR's) results JSON.
+    description: >-
+      Path to the current (this PR's) results JSON. When eval-command is
+      set, that command is expected to produce this file.
     required: true
+  eval-command:
+    description: >-
+      Optional shell command that runs the eval suite and writes the
+      current results file, run before the comparison. Leave empty when
+      your workflow produces the results file itself.
+    required: false
+    default: ""
+  eval-timeout:
+    description: Seconds before the eval command is killed and the run is reported inconclusive.
+    required: false
+    default: "1800"
   threshold:
     description: Default allowed drop, in points, before the gate fails.
     required: false
@@ -23,13 +38,21 @@ inputs:
     required: false
     default: ""
   comment-file:
-    description: Where to write the markdown report for posting as a PR comment.
+    description: Where to write the markdown report that is posted as the PR comment.
     required: false
     default: evalgate-comment.md
+  post-comment:
+    description: Post (or update) the report as a PR comment. Set to "false" to only write the file.
+    required: false
+    default: "true"
+  github-token:
+    description: Token used to post the PR comment. Needs pull-requests write permission.
+    required: false
+    default: ${{ github.token }}
 
 outputs:
   result:
-    description: '"pass" or "fail"'
+    description: '"pass", "fail" or "inconclusive"'
     value: ${{ steps.gate.outputs.result }}
   comment-file:
     description: Path to the generated markdown report.
@@ -52,26 +75,44 @@ runs:
       shell: bash
       run: |
         set +e
-        evalgate compare \
-          "${{ inputs.baseline-file }}" \
-          "${{ inputs.current-file }}" \
-          --threshold "${{ inputs.threshold }}" \
-          --thresholds "${{ inputs.thresholds }}" \
+        args=(
+          "${{ inputs.baseline-file }}"
+          "${{ inputs.current-file }}"
+          --threshold "${{ inputs.threshold }}"
+          --thresholds "${{ inputs.thresholds }}"
           --out "${{ inputs.comment-file }}"
+        )
+        if [ -n "${{ inputs.eval-command }}" ]; then
+          args+=(--eval-command "${{ inputs.eval-command }}" --eval-timeout "${{ inputs.eval-timeout }}")
+        fi
+        evalgate compare "${args[@]}"
         code=$?
         echo "comment_file=${{ inputs.comment-file }}" >> "$GITHUB_OUTPUT"
         if [ "$code" -eq 0 ]; then
           echo "result=pass" >> "$GITHUB_OUTPUT"
+        elif [ "$code" -eq 2 ]; then
+          # Inconclusive: the eval run itself cannot be trusted (timeout,
+          # crash, missing or invalid results). Report it, but do not fail
+          # the check as if a regression had been measured.
+          echo "result=inconclusive" >> "$GITHUB_OUTPUT"
+          echo "::warning::EvalGate: INCONCLUSIVE run, see the report. Not treated as a regression."
         else
           echo "result=fail" >> "$GITHUB_OUTPUT"
           echo "EvalGate: regression past threshold (see the report above)."
           exit 1
         fi
 
-    # NOTE (starter stage): posting the report as a PR comment is the next
-    # stage. For now the report is printed in the step log, written to the
-    # comment file above, and available as the comment-file output for a
-    # follow-up step in the caller's workflow.
+    - name: Post or update the PR comment
+      if: ${{ always() && inputs.post-comment == 'true' }}
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        # One comment per PR, updated in place via a hidden marker.
+        # Outside a pull request context this is a graceful no-op, and a
+        # posting failure never masks the gate's own verdict.
+        evalgate post-comment --report "${{ inputs.comment-file }}" \
+          || echo "::warning::EvalGate could not post the PR comment."
 
 branding:
   icon: check-circle

@@ -37,6 +37,34 @@ inputs:
       {"accuracy": 5} or name=value pairs such as accuracy=5,latency=1.
     required: false
     default: ""
+  cost-threshold:
+    description: >-
+      Allowed cost increase in USD, per metric and for the run totals,
+      before a warning is reported. Leave empty for the default (0.05).
+      Cost/latency regressions warn by default; they fail the gate only
+      when gate-cost-latency is "true".
+    required: false
+    default: ""
+  latency-threshold:
+    description: >-
+      Allowed latency increase in ms, per metric and for the run totals,
+      before a warning is reported. Leave empty for the default (100).
+    required: false
+    default: ""
+  cost-thresholds:
+    description: Per-metric cost overrides (USD), same format as thresholds.
+    required: false
+    default: ""
+  latency-thresholds:
+    description: Per-metric latency overrides (ms), same format as thresholds.
+    required: false
+    default: ""
+  gate-cost-latency:
+    description: >-
+      Set to "true" to make cost/latency regressions past their
+      thresholds fail the check. Default "false": warnings only.
+    required: false
+    default: "false"
   comment-file:
     description: Where to write the markdown report that is posted as the PR comment.
     required: false
@@ -84,6 +112,21 @@ runs:
         )
         if [ -n "${{ inputs.eval-command }}" ]; then
           args+=(--eval-command "${{ inputs.eval-command }}" --eval-timeout "${{ inputs.eval-timeout }}")
+        fi
+        if [ -n "${{ inputs.cost-threshold }}" ]; then
+          args+=(--cost-threshold "${{ inputs.cost-threshold }}")
+        fi
+        if [ -n "${{ inputs.latency-threshold }}" ]; then
+          args+=(--latency-threshold "${{ inputs.latency-threshold }}")
+        fi
+        if [ -n "${{ inputs.cost-thresholds }}" ]; then
+          args+=(--cost-thresholds "${{ inputs.cost-thresholds }}")
+        fi
+        if [ -n "${{ inputs.latency-thresholds }}" ]; then
+          args+=(--latency-thresholds "${{ inputs.latency-thresholds }}")
+        fi
+        if [ "${{ inputs.gate-cost-latency }}" = "true" ]; then
+          args+=(--gate-cost-latency)
         fi
         evalgate compare "${args[@]}"
         code=$?

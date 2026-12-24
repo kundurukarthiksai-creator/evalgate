@@ -1,0 +1,1 @@
+{"cost_usd":4.2,"latency_ms":18200,"safety_score":{"cost_usd":0.95,"latency_ms":3900,"score":97.0},"task_success":{"cost_usd":1.8,"latency_ms":8200,"score":86.0},"tool_accuracy":{"cost_usd":1.45,"latency_ms":6100,"score":92.5}}

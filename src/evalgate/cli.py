@@ -1,11 +1,20 @@
-"""EvalGate command line: run the comparison outside GitHub Actions.
+"""EvalGate command line: compare results, run evals, post the report.
 
 Usage:
     evalgate compare BASELINE.json CURRENT.json [--threshold 2.0]
                      [--thresholds '{"metric": 5}'] [--out comment.md]
+                     [--eval-command "python run_evals.py"]
+                     [--eval-timeout 1800]
+    evalgate post-comment --report comment.md [--repo owner/name]
+                          [--pr 123] [--token TOKEN]
 
-Exit code is 0 when the gate passes and 1 when it fails, so the CLI can be
-used directly as a CI step in any system, not only GitHub Actions.
+Exit codes for `compare`: 0 when the gate passes, 1 when it fails, and 2
+when the run is INCONCLUSIVE (the eval command timed out or failed, or the
+results files were missing or invalid). Inconclusive is deliberately a
+different code from fail: a broken eval run is not a regression.
+
+`post-comment` creates or updates the single EvalGate comment on a pull
+request. Outside a pull request context it is a graceful no-op (exit 0).
 """
 
 from __future__ import annotations
@@ -14,12 +23,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from .compare import (
-    DEFAULT_THRESHOLD,
-    compare,
-    load_results,
-    parse_thresholds,
-    render_markdown,
+from .compare import DEFAULT_THRESHOLD, parse_thresholds, render_markdown
+from .github_comment import CommentError, post_comment
+from .runner import (
+    DEFAULT_EVAL_TIMEOUT,
+    STATUS_INCONCLUSIVE,
+    evaluate,
+    render_inconclusive_markdown,
 )
 
 
@@ -46,23 +56,62 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="also write the markdown report to this file",
     )
+    cmp_parser.add_argument(
+        "--eval-command",
+        default="",
+        help="shell command to run first; it must produce the current results file",
+    )
+    cmp_parser.add_argument(
+        "--eval-timeout",
+        type=int,
+        default=DEFAULT_EVAL_TIMEOUT,
+        help=f"seconds before the eval command is killed (default {DEFAULT_EVAL_TIMEOUT})",
+    )
+
+    post_parser = sub.add_parser(
+        "post-comment", help="create or update the EvalGate PR comment"
+    )
+    post_parser.add_argument("--report", required=True, help="markdown report file")
+    post_parser.add_argument("--repo", default="", help="owner/name (default: from the Actions environment)")
+    post_parser.add_argument("--pr", type=int, default=0, help="pull request number (default: from the Actions environment)")
+    post_parser.add_argument("--token", default="", help="GitHub token (default: GITHUB_TOKEN env)")
 
     args = parser.parse_args(argv)
 
     if args.command == "compare":
-        baseline = load_results(args.baseline)
-        current = load_results(args.current)
         thresholds = parse_thresholds(args.thresholds)
-        comparison = compare(
-            baseline, current,
+        outcome = evaluate(
+            args.baseline,
+            args.current,
+            eval_command=args.eval_command or None,
+            eval_timeout=args.eval_timeout,
             default_threshold=args.threshold,
             thresholds=thresholds,
         )
-        report = render_markdown(comparison, default_threshold=args.threshold)
+        if outcome.status == STATUS_INCONCLUSIVE:
+            report = render_inconclusive_markdown(outcome.reason)
+            code = 2
+        else:
+            report = render_markdown(outcome.comparison, default_threshold=args.threshold)
+            code = 0 if outcome.comparison.passed else 1
         print(report, end="")
         if args.out:
             Path(args.out).write_text(report, encoding="utf-8")
-        return 0 if comparison.passed else 1
+        return code
+
+    if args.command == "post-comment":
+        try:
+            action, detail = post_comment(
+                args.report,
+                token=args.token or None,
+                repo=args.repo or None,
+                number=args.pr or None,
+            )
+        except CommentError as exc:
+            print(f"evalgate: could not post the PR comment: {exc}", file=sys.stderr)
+            return 1
+        print(f"evalgate: comment {action}: {detail}")
+        return 0
 
     parser.error(f"unknown command {args.command!r}")
     return 2

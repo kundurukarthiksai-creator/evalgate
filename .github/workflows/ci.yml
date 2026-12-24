@@ -40,5 +40,13 @@ jobs:
             echo "expected exit 2 (inconclusive) for a failed eval command, got $code" && exit 1
           fi
           grep -q "INCONCLUSIVE" /tmp/inc.md
+          # Cost/latency columns: the passing example warns but passes,
+          # and fails only when gating is switched on.
+          evalgate compare examples/passing/baseline.json examples/passing/current.json > /tmp/cl.md
+          grep -q "Cost Δ" /tmp/cl.md
+          grep -q "(warn)" /tmp/cl.md
+          if evalgate compare examples/passing/baseline.json examples/passing/current.json --gate-cost-latency > /dev/null; then
+            echo "expected the gate to fail with --gate-cost-latency" && exit 1
+          fi
           # Comment posting outside a PR context is a graceful no-op.
           evalgate post-comment --report /tmp/inc.md

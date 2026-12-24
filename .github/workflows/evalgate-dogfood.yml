@@ -1,0 +1,31 @@
+name: EvalGate dogfood
+
+# EvalGate gating EvalGate. On every pull request against this repo, the
+# local action (uses: ./) compares the checked-in example results in
+# examples/passing/ and posts its report as a PR comment, exactly the
+# way an adopter's workflow would. The example pair is chosen so the
+# gate passes with cost/latency warnings on display: if this workflow
+# goes red for a score reason, something in EvalGate itself changed.
+# See docs/dogfooding.md.
+
+on:
+  pull_request:
+
+permissions:
+  pull-requests: write # the action posts its report comment
+
+jobs:
+  dogfood:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run EvalGate on its own example results
+        uses: ./
+        with:
+          baseline-file: examples/passing/baseline.json
+          current-file: examples/passing/current.json
+          threshold: "2"
+          cost-threshold: "0.05"
+          latency-threshold: "100"
+          # gate-cost-latency stays "false": cost/latency regressions
+          # in the examples warn in the comment but do not fail us.

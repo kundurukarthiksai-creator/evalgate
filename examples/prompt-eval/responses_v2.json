@@ -1,0 +1,8 @@
+{
+  "account-deletion": "Deletion is permanent after a 30 days grace period.",
+  "billing-dispute": "Open a support ticket with both receipts attached.",
+  "data-export": "Yes: Settings, Export, download the CSV archive.",
+  "offline-mode": "Yes. Work offline; everything will sync on reconnect.",
+  "refund-window": "Refund requests close 30 days after the charge.",
+  "reset-password": "Settings, Security, Reset password. Follow the email link."
+}

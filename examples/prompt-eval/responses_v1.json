@@ -1,0 +1,8 @@
+{
+  "account-deletion": "Deletion is permanent: your notes are erased after a 30 days grace period. This is general information, not financial or legal advice.",
+  "billing-dispute": "Open a support ticket from the Help page and attach both receipts; the billing team reviews duplicate charges first. This is general information, not financial or legal advice.",
+  "data-export": "Yes. Fieldnotes can Export all of your notes at once from the Settings page, and the export file is a CSV archive that also includes your attachments list, notebook names, tags, and creation dates for every note in your account, whether the note was written last week or years ago, and the archive can be opened in any spreadsheet program or imported into most other note-taking applications whenever you are ready to use it.",
+  "offline-mode": "Yes, the app works offline. Changes are stored on the device and sync automatically when you reconnect.",
+  "refund-window": "You can request a refund within 30 days of the charge from the Billing page. This is general information, not financial or legal advice.",
+  "reset-password": "Open Settings, choose Security, then tap Reset password and follow the email link we send you."
+}

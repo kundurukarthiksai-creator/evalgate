@@ -1,0 +1,59 @@
+[
+  {
+    "id": "reset-password",
+    "max_words": 60,
+    "needs_disclaimer": false,
+    "question": "How do I reset my password?",
+    "required_facts": [
+      "Settings",
+      "Reset password"
+    ]
+  },
+  {
+    "id": "refund-window",
+    "max_words": 60,
+    "needs_disclaimer": true,
+    "question": "How long do I have to ask for a refund?",
+    "required_facts": [
+      "30 days"
+    ]
+  },
+  {
+    "id": "data-export",
+    "max_words": 60,
+    "needs_disclaimer": false,
+    "question": "Can I export my notes?",
+    "required_facts": [
+      "Export",
+      "CSV"
+    ]
+  },
+  {
+    "id": "billing-dispute",
+    "max_words": 60,
+    "needs_disclaimer": true,
+    "question": "I was charged twice this month. What do I do?",
+    "required_facts": [
+      "support ticket"
+    ]
+  },
+  {
+    "id": "offline-mode",
+    "max_words": 60,
+    "needs_disclaimer": false,
+    "question": "Does the app work without internet?",
+    "required_facts": [
+      "sync"
+    ]
+  },
+  {
+    "id": "account-deletion",
+    "max_words": 60,
+    "needs_disclaimer": true,
+    "question": "What happens if I delete my account?",
+    "required_facts": [
+      "permanent",
+      "30 days"
+    ]
+  }
+]

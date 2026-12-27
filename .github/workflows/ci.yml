@@ -49,5 +49,12 @@ jobs:
           if evalgate compare examples/passing/baseline.json examples/passing/current.json --gate-cost-latency > /dev/null; then
             echo "expected the gate to fail with --gate-cost-latency" && exit 1
           fi
+          # The prompt-eval example: the rewrite holds facts and format
+          # but drops the safety disclaimer, so the gate must fail.
+          (cd examples/prompt-eval && python3 run_evals.py --responses responses_v1.json --out baseline.json && python3 run_evals.py --responses responses_v2.json --out current.json)
+          if evalgate compare examples/prompt-eval/baseline.json examples/prompt-eval/current.json > /tmp/pe.md; then
+            echo "expected the prompt-eval example to fail on safety_disclaimer" && exit 1
+          fi
+          grep -q "safety_disclaimer" /tmp/pe.md
           # Comment posting outside a PR context is a graceful no-op.
           evalgate post-comment --report /tmp/inc.md

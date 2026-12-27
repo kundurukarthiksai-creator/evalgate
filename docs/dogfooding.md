@@ -42,5 +42,6 @@ Copy the shape, swap the files:
    trust the warnings; flip it to `"true"` when a cost blowout should
    block a merge the way a score regression does.
 
-The two worked examples under `examples/` (`passing/` and
-`inconclusive/`) show the local CLI equivalents with their real output.
+The worked examples under `examples/` (`passing/`, `prompt-eval/`,
+and `inconclusive/`) show the local CLI equivalents with their real
+output.
